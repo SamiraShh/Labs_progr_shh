@@ -92,7 +92,7 @@ class TestTrimmedMean:
 class TestSummarize:
     def test_keys(self):
         s = summarize([1, 2, 3, 4, 5])
-        assert set(s) == {"count", "mean", "median", "spread", "min", "max"}
+        assert set(s) == {"count", "mean", "median", "spread", "min", "max", "trimmed_mean_10"}
 
     def test_values(self):
         s = summarize([1, 2, 3, 4, 5])

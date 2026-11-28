@@ -15,7 +15,7 @@ def check_window(window: int, n: int) -> None:
     if n <= 0:
         raise ValueError("Ряд пуст: вычисление скользящего окна невозможно")
     if window > n:
-        raise ValueError(f"window ({window}) не может превышать длину ряда ({n})")
+        raise ValueError(f"window ({window}) больше длины ряда ({n}) и не может её превышать")
 
 
 def _check_alpha(alpha: float) -> None:
@@ -64,7 +64,7 @@ def centered_moving_average(data: Sequence[float], window: int) -> List[float]:
         raise ValueError("Ряд пуст: расчёт центрированного MA невозможен")
     check_window(window, len(data))
     if window % 2 == 0:
-        raise ValueError("Для центрированного МА размер окна должен быть нечетным")
+        raise ValueError("Для центрированного МА размер окна должен быть нечётным")
 
     running = sum(data[:window])
     result: List[float] = [running / window]

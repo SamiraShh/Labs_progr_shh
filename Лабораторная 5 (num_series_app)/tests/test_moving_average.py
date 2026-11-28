@@ -58,7 +58,7 @@ class TestCenteredMovingAverage:
         assert centered_moving_average([1, 2, 3, 4, 5], 3) == [2.0, 3.0, 4.0]
 
     def test_even_window_raises(self):
-        with pytest.raises(ValueError, match="нечётного"):
+        with pytest.raises(ValueError, match="нечётн"):
             centered_moving_average([1, 2, 3, 4], 2)
 
 
@@ -85,7 +85,7 @@ class TestExponentialMovingAverage:
 class TestMedianMovingAverage:
     def test_odd_window(self):
         data = [100.0, 1.0, 2.0, 3.0, 4.0, -100.0]
-        assert median_moving_average(data, 3) == pytest.approx([1.0, 2.0, 3.0, 3.0])
+        assert median_moving_average(data, 3) == pytest.approx([2.0, 2.0, 3.0, 3.0])
 
     def test_even_window(self):
         data = [1.0, 2.0, 3.0, 4.0, 5.0]

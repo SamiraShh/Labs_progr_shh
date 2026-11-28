@@ -27,7 +27,7 @@ from num_series import (
 # Фабрика ряда
 def build_series(kind: str, n: int, seed: int) -> List[float]:
     """Генерирует ряд заднного типа"""
-    if kind == "variant8":
+    if kind in ("variant8", "outliers"):
         return variant8_series(n=n, seed=seed)
     if kind == "random":
         return random_series(n, low=-50.0, high=50.0, seed=seed)
@@ -73,11 +73,12 @@ def print_header(kind: str, n: int) -> None:
     print("-" * 60)
 
 
-def print_stats(stats: dict) -> None:
-    """Печатает блок статистических показателей."""
+def print_stats(stats: dict, trimmed_value: float | None = None, trim: float = 0.1) -> None:
+    """Печатает базовую статистику и усечённое среднее."""
     print(f"Среднее арифметическое : {stats['mean']:>10.4f}")
     print(f"Медиана               : {stats['median']:>10.4f}")
-    print(f"Усечённое среднее (10%): {stats['trimmed_mean_10']:>10.4f}")
+    value = stats["trimmed_mean_10"] if trimmed_value is None else trimmed_value
+    print(f"Усечённое среднее ({trim:.0%}): {value:>10.4f}")
     print(f"Размах (max - min)    : {stats['spread']:>10.4f}")
     print(f"min / max             : {stats['min']:>10.4f} / {stats['max']:.4f}")
 
@@ -94,8 +95,8 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="Пример: python main.py --kind variant8 --n 1500 --window 10 --seed 42",
     )
     # Источники
-    parser.add_argument("--kind", choices=["random", "sine", "trend"], default="sine", help="тип генерируемого ряда")
-    parser.add_argument("--n", type=int, default=20, help="количество точек в ряде")
+    parser.add_argument("--kind", choices=["variant8", "outliers", "random", "sine", "trend"], default="variant8", help="тип генерируемого ряда")
+    parser.add_argument("--n", type=int, default=1500, help="количество точек в ряде")
     parser.add_argument("--seed", type=int, default=42, help="зерно ГПСЧ для воспроизводимости")
     parser.add_argument("--load", metavar="PATH", help="загрузить ряд из файла (.json/.txt/.csv); отменяет --kind/--n/--seed")
 
@@ -104,7 +105,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--export", metavar="FILE", help="экспорт в CSV (i, value)")
 
     # Анализ и сглаживание
-    parser.add_argument("--window", type=int, default=3, help="размер окна для скользящей средней")
+    parser.add_argument("--window", type=int, default=10, help="размер окна для скользящей средней")
     parser.add_argument("--alpha", type=float, default=0.3, help="коэффициент сглаживания для EMA, 0 < alpha <= 1")
     parser.add_argument("--trim", type=float, default=0.1, help="доля усечения с каждого конца для усечённого среднего [0, 0.5)")
     parser.add_argument("--benchmark", action="store_true", help="замерить время выполнения SMA для list и deque")
@@ -163,7 +164,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     
     # --- 4. Вывод ---
     print_header(source, len(data))
-    print_stats(stats)
+    print_stats(stats, trimmed_value=trim_val, trim=args.trim)
     parity_label = "чётное" if args.window % 2 == 0 else "нечётное"
     print(f"Окно (window): {args.window} ({parity_label})")
     print_series("Исходный ряд", data)
