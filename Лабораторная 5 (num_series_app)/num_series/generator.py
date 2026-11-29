@@ -8,6 +8,8 @@ from typing import List, Optional
 
 def _validate_n(n: int) -> None:
     """Проверка, что n — положительное целое число."""
+    if isinstance(n, bool):
+        raise ValueError(f"n должно быть положительным целым числом (получено: {n!r})")
     try:
         is_positive_int = (n > 0) and (int(n) == n)
     except (TypeError, ValueError) as err:
