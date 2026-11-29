@@ -42,7 +42,7 @@ def simple_moving_average_deque(
     running = 0.0
     result: List[float] = []
 
-    for i, x in enumerate(data):
+    for i, x in enumerate(data):                  # Одновременно получаем индекс элемента и само значение
         if len(buf) == window:
             running -= buf[0]
         buf.append(float(x))
@@ -88,7 +88,7 @@ def exponential_moving_average_deque(
     _check_alpha(alpha)
 
     buf: Deque[float] = deque(maxlen=1)
-    prev: float = float(data[0])
+    prev: float = float(data[0])           # Предыдущий ответ
     result: List[float] = [prev]
 
     for x in data[1:]:
