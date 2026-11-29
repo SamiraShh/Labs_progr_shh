@@ -44,6 +44,7 @@ num_series_app/
 ├── tests/
 │   ├── __init__.py
 │   ├── test_generator.py
+|   ├── test_variant8.py
 │   ├── test_stats.py
 │   ├── test_moving_average.py
 │   ├── test_deque_average.py
@@ -238,6 +239,7 @@ pytest
 
 ```bash
 pytest tests/test_generator.py
+pytest tests/test_variant8.py
 pytest tests/test_stats.py
 pytest tests/test_moving_average.py
 pytest tests/test_deque_average.py
@@ -255,6 +257,7 @@ python run_self_tests.py
 ### Что проверяют тесты
 
 * `test_generator.py` - длину ряда, типы значений, диапазоны и повторяемость при одинаковом `seed`.
+* `test_variant8.py` - отдельные проверки индивидуального варианта 8: длину, повторяемость, позиции и величину выбросов, а также обработку неправильных параметров.
 * `test_stats.py` - точность статистики, усечённое среднее и обработку пустого ряда.
 * `test_moving_average.py` - SMA, CMA, EMA, скользящую медиану и бенчмарк.
 * `test_deque_average.py` - корректность deque-алгоритмов и совпадение результатов SMA.
