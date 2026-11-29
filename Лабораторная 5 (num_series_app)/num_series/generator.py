@@ -3,39 +3,41 @@
 from __future__ import annotations
 import math
 import random
-from typing import List, Optional
+from typing import List, Optional                         # Подсказывают, какие данные ожидаются
 
 
 def _validate_n(n: int) -> None:
     """Проверка, что n — положительное целое число."""
-    if isinstance(n, bool):
+    if isinstance(n, bool):                               # Является ли n - bool
         raise ValueError(f"n должно быть положительным целым числом (получено: {n!r})")
     try:
         is_positive_int = (n > 0) and (int(n) == n)
-    except (TypeError, ValueError) as err:
+    except (TypeError, ValueError) as err:                # Сохраняет объект ошибки в err
         raise ValueError(
             f"n должно быть положительным целым числом "
-            f"(получено: {n!r}; причина: {err.args[0]})"
-        ) from err
+            f"(получено: {n!r}; причина: {err.args[0]})"  # Режим repr - покажет невидимые пробелы/переносы 
+        ) from err                                        # Связывает новую ошибку со старой
 
     if not is_positive_int:
         raise ValueError(f"n должно быть положительным целым числом (получено: {n!r})")
 
 
+# Случайный ряд
 def random_series(
     n: int,
     low: float = -100.0,
     high: float = 100.0,
-    seed: Optional[int] = None,
+    seed: Optional[int] = None,                            # Начальное значение генератора
 ) -> List[float]:
     """Ряд из n равномерно распределённых случайных чисел на [low, high]."""
     _validate_n(n)
     if low >= high:
         raise ValueError(f"low должно быть меньше high (получено: {low} >= {high})")
-    rng = random.Random(seed)
-    return [rng.uniform(low, high) for _ in range(n)]
+    rng = random.Random(seed)                               # Отдельный локальный генератор rng (если seed одинак. - послед. одинак.)
+    return [rng.uniform(low, high) for _ in range(n)]       # uniform - случайное число из интервала
 
 
+# Синусоидальный ряд
 def sine_series(
     n: int,
     amplitude: float = 1.0,
@@ -53,6 +55,7 @@ def sine_series(
     ] 
 
 
+# Линейный тренд
 def trend_series(
     n: int,
     start: float = 0.0,
@@ -69,11 +72,11 @@ def trend_series(
     ]
 
 
-# Вариант 8
+# Вариант 8 (ряд  + 2 выброса)
 def variant8_series(
     n: int = 1500,
-    noise_scale: float = 1.0,
-    outlier_factor: float = 10.0,
+    noise_scale: float = 1.0,                             # Масштаб случайного шума, отклонение
+    outlier_factor: float = 10.0,                         # Множитель выбросов = во сколько раз выбросы больше типичного значения
     seed: Optional[int] = None,
 ) -> List[float]:
     """Вариант 8: ряд из n (по умолчанию 1500) чисел — шум + два выброса
@@ -85,7 +88,7 @@ def variant8_series(
         raise ValueError(f"outlier_factor должно быть > 1.0 (получено: {outlier_factor})")
 
     rng = random.Random(seed)
-    series = [float(rng.gauss(0.0, noise_scale)) for _ in range(n)]
+    series = [float(rng.gauss(0.0, noise_scale)) for _ in range(n)]      # Норм. распределение + мат. ожидание + стандартное отклонение
 
     # Типичное значение ряда (среднее абсолютное отклонение от 0 / масштаб шума)
     typical = sum(abs(x) for x in series) / len(series)

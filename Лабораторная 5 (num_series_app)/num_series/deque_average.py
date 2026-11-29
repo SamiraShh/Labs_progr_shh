@@ -38,7 +38,7 @@ def simple_moving_average_deque(
     _ensure_not_empty(data)
     _check_window(window, len(data))
 
-    buf: Deque[float] = deque(maxlen=window)
+    buf: Deque[float] = deque(maxlen=window)      # Очередь с макс длиной = окно
     running = 0.0
     result: List[float] = []
 
