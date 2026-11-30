@@ -1,10 +1,10 @@
 """Точка входа: демонстрация модульного приложения обработки числовых рядов."""
 
 from __future__ import annotations
-import argparse
-import csv
+import argparse             # Чтение настроек при запуске. Помогает передавать программе команды и параметры через терминал 
+import csv                  # Сохранять и читать данные в формате 
 import json
-import sys
+import sys                   # доступ к стандартным потокам вывода и коду завершения.
 from typing import List, Optional, Tuple
 from num_series import (
     random_series,
@@ -38,6 +38,7 @@ def build_series(kind: str, n: int, seed: int) -> List[float]:
     raise ValueError(f"Неизвестный тип ряда: {kind!r}")
 
 
+# Определяет источник данных
 def obtain_series(args: argparse.Namespace) -> Tuple[List[float], str]:
     """Возвращает (ряд, описание источника)."""
     if args.load:
@@ -47,7 +48,7 @@ def obtain_series(args: argparse.Namespace) -> Tuple[List[float], str]:
     return data, f"сгенерирован ({args.kind}, n={args.n}, seed={args.seed})"
 
 
-# Экспорт в CSV
+# Экспорт(сохранение) в CSV
 def export_series_csv(path: str, data: List[float]) -> None:
     """Экспорт ряда в CSV: столбцы i, value. Ошибки нормализуются в ValueError."""
     try:
@@ -61,18 +62,21 @@ def export_series_csv(path: str, data: List[float]) -> None:
 
 
 # Печать
-def print_series(title: str, values: List[float], fmt: str = "{:>10.3f}") -> None:
+# Выводит название и значение ряда
+def print_series(title: str, values: List[float], fmt: str = "{:>10.3f}") -> None:       # 10 символов по правому краю
     """Печатает ряд в строку с выравниванием."""
     print(f"\n{title} (n={len(values)}):")
     print(" " + " ".join(fmt.format(v) for v in values))
 
 
+# Печатает заголовок
 def print_header(kind: str, n: int) -> None:
     print("=" * 60)
     print(f"Тип ряда: {kind}, n={n}")
     print("-" * 60)
 
 
+# Выводит статистические показатели
 def print_stats(stats: dict, trimmed_value: float | None = None, trim: float = 0.1) -> None:
     """Печатает базовую статистику и усечённое среднее."""
     print(f"Среднее арифметическое : {stats['mean']:>10.4f}")
@@ -86,7 +90,7 @@ def print_stats(stats: dict, trimmed_value: float | None = None, trim: float = 0
 def print_footer() -> None:
     print("=" * 60)
 
-# Разбор аргументов
+# Разбор аргументов. Настройка параметров, которые пользователь может передать через терминал
 def build_parser() -> argparse.ArgumentParser:
     """Настройка парсера аргументов командной строки (CLI)."""
     parser = argparse.ArgumentParser(
@@ -135,7 +139,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"[сохранено] {args.save} ({len(data)} точек)")
         except ValueError as err:
             print(f"Ошибка сохранения: {err}", file=sys.stderr)
-            return 1
+            return 1     # Завершение с кодом ошибки
 
     if args.export:
         try:
@@ -187,5 +191,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     return 0
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+if __name__ == "__main__":       # если файл запустили напрямую, например командой python main.py, выполнить функцию main().
+    raise SystemExit(main())     # SystemExit завершает программу с кодом, который вернула main
+
+
+"""main.py — точка входа приложения.
+Он разбирает параметры командной строки через argparse
+(типа переводчик между тем, что пишем в терминале и переменными внутри код),
+получает ряд через obtain_series, сохраняет или экспортирует его,
+вызывает статистические и сглаживающие функции,
+выводит результаты и возвращает код завершения.
+При --load данные из файла имеют приоритет над генерацией"""
