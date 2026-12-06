@@ -6,19 +6,19 @@ def _intersect(sets):
         result = current if result is None else result & current
     return result if result is not None else set()
 
-
+# Поиск по продукту
 def by_product(reg, value):
     return set(reg.by_product.get(value, ()))
 
-
+# По пункту назначения
 def by_destination(reg, value):
     return set(reg.by_destination.get(value, ()))
 
-
+# По статусу
 def by_status(reg, value):
     return set(reg.by_status.get(value, ()))
 
-
+# По диапазону дат
 def by_date_range(reg, date_from, date_to):
     ids = set()
     for shipment_id, rec in reg.records.items():
@@ -26,7 +26,7 @@ def by_date_range(reg, date_from, date_to):
             ids.add(shipment_id)
     return ids
 
-
+# По диапазону объемов
 def by_volume_range(reg, lo, hi):
     ids = set()
     for shipment_id, rec in reg.records.items():
@@ -34,7 +34,7 @@ def by_volume_range(reg, lo, hi):
             ids.add(shipment_id)
     return ids
 
-
+# Общий поиск по нескольким критериям
 def multi(reg, *, product=None, destination=None, status=None,
           date_from=None, date_to=None, volume_lo=None, volume_hi=None):
     """Составной поиск: каждый заданный критерий даёт множество ID."""

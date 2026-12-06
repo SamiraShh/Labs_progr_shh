@@ -130,7 +130,6 @@ def main():
     parser.add_argument("--demo", action="store_true", help="заполнить демо-набором при старте")
     parser.add_argument("--file", default="shipments.json")
     args = parser.parse_args()
-
     reg = Registry(args.file)
     if args.demo and not reg.records:
         seed(reg)

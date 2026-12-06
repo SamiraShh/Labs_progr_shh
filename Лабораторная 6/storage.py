@@ -4,7 +4,7 @@ import json
 import os
 
 
-class Registry:
+class Registry:      # Описывает, как должен работать реестр отгрузок
     def __init__(self, path="shipments.json"):
         self.path = path
         self.records = {}          # id -> полная запись
@@ -63,6 +63,7 @@ class Registry:
     def next_id(self):
         return max(self.records, default=0) + 1
 
+    # Добавление и удаление отгрузки
     def add(self, rec):
         self.records[rec["id"]] = rec
         self._index_add(rec)
@@ -75,6 +76,7 @@ class Registry:
             self.save()
         return rec is not None
 
+    # Получение записи по id
     def get(self, shipment_id):
         return self.records.get(shipment_id)
 

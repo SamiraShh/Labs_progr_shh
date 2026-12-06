@@ -7,27 +7,26 @@
 import json
 import os
 
+# Список названий полей отгрузки
 FIELDS = ("id", "date", "product", "volume", "destination", "transport", "status")
-
-DICT_PATH = "dicts.json"
-
+DICT_PATH = "dicts.json"       # Тут будут храниться справочники
 _DEFAULTS = {
-    "products": ["АИ-92", "АИ-95", "АИ-100", "ДТ", "мазут М-100",
-                 "бензин-растворитель", "СУГ"],
-    "statuses": ["план", "погрузка", "в пути", "доставлено", "отменено"],
+    "products": ["АИ-92", "АИ-95", "АИ-100", "ДТ", "мазут М-100", "бензин-растворитель", "СУГ"],
+    "statuses": ["план", "погрузка", "в пути", "доставлено", "отменено"],    # Ссылки на множества
     "transports": ["жд", "авто", "труба", "вода"],
 }
 
 
 def _load_dicts():
     """Загружает справочники из JSON или использует значения по умолчанию."""
-    if not os.path.exists(DICT_PATH):
-        return {key: set(values) for key, values in _DEFAULTS.items()}
+    if not os.path.exists(DICT_PATH):   
+        return {key: set(values) for key, values in _DEFAULTS.items()}     # Если файла нет, создает и возвр. словарь, превращая списки из знач. по умолч. в множества
     with open(DICT_PATH, encoding="utf-8") as file:
         raw = json.load(file)
     return {key: set(values) for key, values in raw.items()}
 
 
+# Сохранение загруженных справочников
 DICTS = _load_dicts()
 # Это именно ссылки на множества внутри DICTS, а не их копии.
 PRODUCTS = DICTS["products"]
