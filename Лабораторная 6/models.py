@@ -35,17 +35,48 @@ TRANSPORT = DICTS["transports"]
 DATE_FMT = "%Y-%m-%d"
 
 
+def _save_dicts():
+    """Сохраняет текущие справочники в JSON."""
+    with open(DICT_PATH, "w", encoding="utf-8") as file:
+        json.dump({key: sorted(values) for key, values in DICTS.items()},
+                  file, ensure_ascii=False, indent=2)
+
+
 def add_reference(name, value):
     """Пополнение справочника: значение в множество + сохранение на диск(JSON).
     Возвращает True, если значение действительно новое."""
     if name not in DICTS:
         raise KeyError(f"нет такого справочника: {name!r}")
+    value = str(value).strip()
+    if not value:
+        raise ValueError("значение справочника не должно быть пустым")
     if value in DICTS[name]:
         return False
     DICTS[name].add(value)
-    with open(DICT_PATH, "w", encoding="utf-8") as file:
-        json.dump({key: sorted(values) for key, values in DICTS.items()},
-                  file, ensure_ascii=False, indent=2)
+    _save_dicts()
+    return True
+
+
+def remove_reference(registry, name, value):
+    """Удаляет значение справочника, если оно не используется в отгрузках."""
+    if name not in DICTS:
+        raise KeyError(f"нет такого справочника: {name!r}")
+    value = str(value).strip()
+    if value not in DICTS[name]:
+        return False
+
+    # Для каждого справочника проверяем соответствующее поле реестра.
+    field = {"products": "product", "statuses": "status",
+             "transports": "transport"}[name]
+    used_ids = [sid for sid, rec in registry.records.items()
+                if rec[field] == value]
+    if used_ids:
+        raise ValueError(
+            f"нельзя удалить {value!r}: значение используется в отгрузках "
+            f"с ID {used_ids}"
+        )
+    DICTS[name].remove(value)
+    _save_dicts()
     return True
 
 
@@ -60,6 +91,9 @@ def make_shipment(shipment_id, date, product, volume, destination, transport, st
     volume = float(volume)
     if not (0 < volume <= 100_000):
         raise ValueError(f"объём вне диапазона (0; 100000]: {volume}")
+    destination = str(destination).strip()
+    if not destination:
+        raise ValueError("пункт назначения не должен быть пустым")
     return {
         "id": int(shipment_id),
         "date": str(date),          # ISO-строка YYYY-MM-DD

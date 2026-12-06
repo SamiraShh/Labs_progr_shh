@@ -1,6 +1,8 @@
 """Табличный вывод(реестр) и сводка по отгрузкам."""
 
 from collections import defaultdict
+import csv
+import json
 
 
 def table(reg, ids, widths=(6, 12, 22, 10, 26, 9, 12)):
@@ -28,3 +30,24 @@ def summary(reg, ids):
         "unique_destinations": len(destinations),
         "shipments": len(ids),
     }
+
+
+def export_summary(reg, ids, json_path="summary.json", csv_path="summary.csv"):
+    """Экспортирует сводку в JSON и CSV."""
+    result = summary(reg, ids)
+    with open(json_path, "w", encoding="utf-8") as file:
+        json.dump(result, file, ensure_ascii=False, indent=2)
+
+    rows = []
+    for group, values in (("product", result["volume_by_product"]),
+                          ("status", result["volume_by_status"])):
+        rows.extend((group, name, volume) for name, volume in sorted(values.items()))
+    rows.extend([
+        ("total", "unique_destinations", result["unique_destinations"]),
+        ("total", "shipments", result["shipments"]),
+    ])
+    with open(csv_path, "w", encoding="utf-8-sig", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(["group", "name", "value"])
+        writer.writerows(rows)
+    return result

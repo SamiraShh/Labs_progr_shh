@@ -76,9 +76,24 @@ class Registry:      # Описывает, как должен работать 
             self.save()
         return rec is not None
 
+    # Редактирование отгрузки
+    def edit(self, shipment_id, new_record):
+        """Заменяет запись и синхронно обновляет старые и новые индексы."""
+        if shipment_id not in self.records:
+            return False
+        if new_record["id"] != shipment_id:
+            raise ValueError("ID редактируемой записи нельзя менять")
+        old_record = self.records[shipment_id]
+        self._index_remove(old_record)
+        self.records[shipment_id] = new_record
+        self._index_add(new_record)
+        self.save()
+        return True
+
     # Получение записи по id
     def get(self, shipment_id):
         return self.records.get(shipment_id)
 
     def all_ids(self):
         return set(self.records)
+

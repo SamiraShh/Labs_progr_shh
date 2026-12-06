@@ -1,11 +1,12 @@
 """Консольное меню диспетчерской отгрузок."""
 
+
 import argparse
-from models import make_shipment, add_reference, DICTS, PRODUCTS, STATUSES, TRANSPORT
+from models import (make_shipment, add_reference, remove_reference, DICTS, PRODUCTS, STATUSES, TRANSPORT)
 from storage import Registry
 from search import multi
 from sorting import sort_ids, sort_by_keys
-from report import table, summary
+from report import table, summary, export_summary
 
 
 def seed(reg):
@@ -68,10 +69,88 @@ def cmd_add_ref(reg):
     value = ask("Значение: ")
     try:
         added = add_reference(name, value)
-    except KeyError as exc:
+    except (KeyError, ValueError) as exc:
         print(f"ошибка: {exc}")
         return
     print("добавлено" if added else "уже есть")
+
+
+def cmd_edit(reg):
+    """Изменяет поля выбранной отгрузки; Enter оставляет прежнее значение."""
+    try:
+        shipment_id = int(ask("ID отгрузки для изменения: "))
+        old = reg.get(shipment_id)
+        if old is None:
+            print("такого ID нет")
+            return
+        print("Enter — оставить прежнее значение.")
+        date = ask(f"Дата [{old['date']}]: ") or old["date"]
+        product = ask(f"Продукт [{old['product']}]: ") or old["product"]
+        volume = float(ask(f"Объём [{old['volume']}]: ") or old["volume"])
+        destination = ask(f"Пункт назначения [{old['destination']}]: ") or old["destination"]
+        transport = ask(f"Транспорт [{old['transport']}]: ") or old["transport"]
+        status = ask(f"Статус [{old['status']}]: ") or old["status"]
+        updated = make_shipment(shipment_id, date, product, volume,
+                                destination, transport, status)
+        reg.edit(shipment_id, updated)
+        print("отгрузка изменена; индексы обновлены")
+    except (ValueError, KeyError) as exc:
+        print(f"ошибка: {exc}")
+
+
+def cmd_remove_ref(reg):
+    """Удаляет значение справочника, если оно не связано с отгрузками."""
+    name = ask("Справочник (products/statuses/transports): ")
+    value = ask("Значение для удаления: ")
+    try:
+        removed = remove_reference(reg, name, value)
+        print("удалено" if removed else "такого значения нет")
+    except (KeyError, ValueError) as exc:
+        print(f"отказ: {exc}")
+
+
+def cmd_export(reg):
+    json_path = ask("Имя JSON-файла [summary.json]: ") or "summary.json"
+    csv_path = ask("Имя CSV-файла [summary.csv]: ") or "summary.csv"
+    result = export_summary(reg, reg.all_ids(), json_path, csv_path)
+    print(f"сводка экспортирована: {json_path}, {csv_path}")
+    print(f"отгрузок: {result['shipments']}")
+
+
+def run_negative_demos(reg):
+    """Демонстрирует три отрицательных кейса из методички."""
+    print("\\n(a) Пустое множество в индексе by_product")
+    if reg.records:
+        product = next(iter(reg.records.values()))["product"]
+        saved = set(reg.by_product.get(product, set()))
+        reg.by_product[product] = set()
+        print(f"поиск после повреждения индекса: {multi(reg, product=product)}")
+        reg.by_product[product] = saved
+        print(f"после восстановления индекса: {multi(reg, product=product)}")
+    else:
+        print("реестр пуст — сначала добавьте отгрузки")
+
+    print("\\n(b) Удаление используемого статуса «отменено»")
+    temporary_id = None
+    if not any(rec["status"] == "отменено" for rec in reg.records.values()):
+        temporary_id = reg.next_id()
+        reg.add(make_shipment(temporary_id, "2026-12-01", "АИ-92", 1,
+                              "Тестовый пункт", "авто", "отменено"))
+    try:
+        remove_reference(reg, "statuses", "отменено")
+    except ValueError as exc:
+        print("ожидаемый отказ:", exc)
+        print("исправление: сначала изменить или удалить связанные отгрузки")
+    finally:
+        if temporary_id is not None:
+            reg.delete(temporary_id)
+
+    print("\\n(c) Неверный ключ сортировки с пробелом")
+    try:
+        sort_by_keys(reg, reg.all_ids(), "product ")
+    except ValueError as exc:
+        print("ожидаемая ошибка:", exc)
+        print("исправление: убрать лишние пробелы по краям ключа")
 
 
 def cmd_search(reg):
@@ -129,10 +208,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--demo", action="store_true", help="заполнить демо-набором при старте")
     parser.add_argument("--file", default="shipments.json")
+    parser.add_argument("--negative-demo", action="store_true",
+                        help="показать три отрицательных кейса")
     args = parser.parse_args()
     reg = Registry(args.file)
     if args.demo and not reg.records:
         seed(reg)
+    if args.negative_demo:
+        run_negative_demos(reg)
+        return
 
     menu = {
         "1": ("Добавить отгрузку", cmd_add),
@@ -142,6 +226,9 @@ def main():
         "5": ("Сортировка", cmd_sort),
         "6": ("Сводка", cmd_summary),
         "7": ("Пополнить справочник (products/statuses/transports)", cmd_add_ref),
+        "8": ("Экспорт сводки в JSON и CSV", cmd_export),
+        "9": ("Редактировать отгрузку", cmd_edit),
+        "10": ("Удалить значение справочника", cmd_remove_ref),
         "0": ("Выход", None),
     }
     while True:

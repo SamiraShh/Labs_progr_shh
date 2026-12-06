@@ -12,7 +12,13 @@ def by_product(reg, value):
 
 # По пункту назначения
 def by_destination(reg, value):
-    return set(reg.by_destination.get(value, ()))
+    """Ищет подстроку в названии пункта назначения без учёта регистра."""
+    needle = str(value).casefold()
+    if not needle:
+        return set()
+    # Для произвольной подстроки нужен просмотр записей: точный индекс тут не подходит.
+    return {shipment_id for shipment_id, rec in reg.records.items()
+            if needle in rec["destination"].casefold()}
 
 # По статусу
 def by_status(reg, value):
