@@ -1,35 +1,30 @@
-"""Реестр отгрузок: словарь записей и словари-индексы."""
+"""Реестр отгрузок: словарь записей + словари-индексы."""
 
 import json
 import os
+from models import DICTS, remove_reference
 
 
-class Registry:      # Описывает, как должен работать реестр отгрузок
+class Registry:
     def __init__(self, path="shipments.json"):
         self.path = path
-        self.records = {}          # id -> полная запись
-        self.by_product = {}       # продукт -> множество id
-        self.by_destination = {}   # пункт назначения -> множество id
-        self.by_status = {}        # статус -> множество id
+        self.records = {}  # id -> запись (dict)
+        self.by_product = {}  # значение -> set[int]
+        self.by_destination = {}
+        self.by_status = {}
         self.load()
 
-    # Индексы
+    # --- индексы ---------------------------------------------------------
     def _index_add(self, rec):
-        """Добавляет ID записи во все соответствующие индексы."""
-        for index, field in (
-            (self.by_product, "product"),
-            (self.by_destination, "destination"),
-            (self.by_status, "status"),
-        ):
+        for index, field in ((self.by_product, "product"),
+                             (self.by_destination, "destination"),
+                             (self.by_status, "status")):
             index.setdefault(rec[field], set()).add(rec["id"])
 
     def _index_remove(self, rec):
-        """Удаляет ID из индексов и удаляет ключ, если множество опустело."""
-        for index, field in (
-            (self.by_product, "product"),
-            (self.by_destination, "destination"),
-            (self.by_status, "status"),
-        ):
+        for index, field in ((self.by_product, "product"),
+                             (self.by_destination, "destination"),
+                             (self.by_status, "status")):
             ids = index.get(rec[field])
             if ids is not None:
                 ids.discard(rec["id"])
@@ -37,33 +32,29 @@ class Registry:      # Описывает, как должен работать 
                     del index[rec[field]]
 
     def _rebuild_indexes(self):
-        """Заново строит индексы по загруженным записям."""
         self.by_product.clear()
         self.by_destination.clear()
         self.by_status.clear()
         for rec in self.records.values():
             self._index_add(rec)
 
-    # Персистентость
+    # --- персистентность -------------------------------------------------
     def load(self):
-        """Читает реестр из JSON и восстанавливает целочисленные ID и индексы."""
         if not os.path.exists(self.path):
             return
-        with open(self.path, encoding="utf-8") as file:
-            raw = json.load(file)
-        self.records = {int(key): value for key, value in raw.items()}
+        with open(self.path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+        self.records = {int(k): v for k, v in raw.items()}
         self._rebuild_indexes()
 
     def save(self):
-        """Сохраняет реестр в JSON."""
-        with open(self.path, "w", encoding="utf-8") as file:
-            json.dump(self.records, file, ensure_ascii=False, indent=2)
+        with open(self.path, "w", encoding="utf-8") as fh:
+            json.dump(self.records, fh, ensure_ascii=False, indent=2)
 
-    # Операции
+    # --- операции --------------------------------------------------------
     def next_id(self):
         return max(self.records, default=0) + 1
 
-    # Добавление и удаление отгрузки
     def add(self, rec):
         self.records[rec["id"]] = rec
         self._index_add(rec)
@@ -76,24 +67,53 @@ class Registry:      # Описывает, как должен работать 
             self.save()
         return rec is not None
 
-    # Редактирование отгрузки
-    def edit(self, shipment_id, new_record):
-        """Заменяет запись и синхронно обновляет старые и новые индексы."""
-        if shipment_id not in self.records:
-            return False
-        if new_record["id"] != shipment_id:
-            raise ValueError("ID редактируемой записи нельзя менять")
-        old_record = self.records[shipment_id]
-        self._index_remove(old_record)
-        self.records[shipment_id] = new_record
-        self._index_add(new_record)
-        self.save()
-        return True
-
-    # Получение записи по id
     def get(self, shipment_id):
         return self.records.get(shipment_id)
 
     def all_ids(self):
         return set(self.records)
 
+    def remove_reference(self, name, value):
+        """Удаляет значение справочника, только если на него нет ссылок.
+
+        Эта часть реализует слой реестра: products/statuses проверяются по
+        индексам, transports — проходом по records (отдельного индекса нет).
+        После проверки models.remove_reference отвечает за DICTS и dicts.json.
+        """
+        if name not in DICTS:
+            raise KeyError(f"нет такого справочника: {name!r}")
+        value = str(value).strip()
+        used = []
+        if name == "products":
+            ids = self.by_product.get(value, set())
+            if ids:
+                used.append(f"by_product: {len(ids)} записей")
+        elif name == "statuses":
+            ids = self.by_status.get(value, set())
+            if ids:
+                used.append(f"by_status: {len(ids)} записей")
+        elif name == "transports":
+            count = sum(1 for r in self.records.values() if r["transport"] == value)
+            if count:
+                used.append(f"records: {count} записей (индекса нет)")
+        if used:
+            return False, "значение используется — " + "; ".join(used)
+        ok = remove_reference(name, value)  # models: диск, не индексы
+        return ok, "" if ok else "значения нет в справочнике"
+
+    def edit(self, shipment_id, **fields):
+        # Меню 9. Смена индексированного поля:
+        # _index_remove по старым значениям -> обновить поля -> _index_add по новым -> save.
+        rec = self.records.get(shipment_id)
+        if rec is None or not fields:
+            return rec is not None
+        allowed = {"date", "product", "volume", "destination", "transport", "status"}
+        unknown = set(fields) - allowed
+        if unknown:
+            raise KeyError(f"неизвестные поля записи: {sorted(unknown)}")
+        self._index_remove(rec)  # старые значения
+        for k, v in fields.items():
+            rec[k] = v
+        self._index_add(rec)  # новые значения
+        self.save()
+        return True

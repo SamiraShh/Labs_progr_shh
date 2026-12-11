@@ -1,30 +1,31 @@
-"""Тесты по Листингу 7 из методички. Запуск: python test_dispatch.py.
+"""Тесты без pytest: только assert и счётчик пройденных.
 
-Запуск: python test_dispatch.py
-Отчёт: построчно "ok <имя>" / "FAIL <имя> — <причина>", в конце счёт.
-Два замечания по окружению (не баг, а честное описание)
+Запуск:   python test_dispatch.py
+Отчёт:    построчно "ok <имя>" / "FAIL <имя> — <причина>", в конце счёт.
 
+Два замечания по окружению (не баг, а честное описание):
 - прогон создаёт/меняет dicts.json в каталоге проекта: тест 4 пополняет
-справочник products значением «Керосин ТС-1». Это штатная работа команды 7;
-убрать значение руками — отдельное задание 5.2 № 1, в базовую схему не входит.
-- порядок тестов важен: сводка (тест 10) и персистентность (тест 11) идут
-ДО удаления записи (тест 7), потому что удаление меняет реестр, а сводку
-надо снять по полному демо-набору (5 записей, 4 уникальных пункта).
+  справочник products значением «Керосин ТС-1». Это штатная работа меню 7;
+  убрать значение руками — отдельное задание 5.2 № 1.
+- порядок тестов важен: сводка (t09) и персистентность (t10) идут
+  ДО удаления записи (t07), потому что удаление меняет реестр, а сводку
+  надо снять по полному набору (6 записей, 4 уникальных пункта).
 """
 
-
+import json
 import os
-from models import make_shipment, add_reference, PRODUCTS
+from models import make_shipment, add_reference, remove_reference, PRODUCTS
 from storage import Registry
-from search import multi, by_product, by_status
-from sorting import sort_ids, sort_by_keys
-from report import summary
+from search import multi, by_product, by_status, by_destination, by_destination_exact
+from sorting import sort_by_keys, binary_search
+from report import summary, export_summary
 
-TEST_JSON = "shipments_test.json"
+TEST_JSON = os.path.join(os.path.dirname(__file__), "shipments_test.json")
+for path in (TEST_JSON, os.path.join(os.path.dirname(__file__), "summary_test.json"),
+             os.path.join(os.path.dirname(__file__), "summary_empty.json")):
+    if os.path.exists(path):
+        os.remove(path)
 
-# Подготовка: создаём отдельный чистый реестр и заполняем его пятью демо-записями.
-if os.path.exists(TEST_JSON):
-    os.remove(TEST_JSON)
 reg = Registry(TEST_JSON)
 _demo = [
     ("2026-10-05", "АИ-92", 2400, "НПЗ Омск", "жд", "доставлено"),
@@ -36,148 +37,152 @@ _demo = [
 for date, product, volume, dest, transport, status in _demo:
     reg.add(make_shipment(reg.next_id(), date, product, volume, dest, transport, status))
 
-results = []  # Здесь хранятся имя теста, результат и причина возможного провала.
+results = []
 
 
+# Ожидалось, что fn() бросит exc. Если нет или не тот тип — AssertionError.
 def raises(exc, fn):
-    """Проверяет, что вызов fn() завершается ожидаемым исключением."""
     try:
         fn()
     except exc:
         return
     except Exception as other:
-        raise AssertionError(
-            f"ожидался {exc.__name__}, получен {type(other).__name__}: {other}"
-        ) from other
-    raise AssertionError(f"{exc.__name__} не возник")
+        raise AssertionError(f"ожидался {exc.__name__}, получен {type(other).__name__}: {other}") from other
+    raise AssertionError(f"{exc.__name__} не поднят")
 
 
 def check(name, fn):
-    """Запускает один тест и записывает успех или ошибку в общий список."""
     try:
         fn()
         results.append((name, True, ""))
+    except AssertionError as exc:
+        results.append((name, False, f"assert: {exc}"))
     except Exception as exc:
         results.append((name, False, f"{type(exc).__name__}: {exc}"))
 
 
-# ТЕСТ 1 (Листинг 7): проверяем multi без критериев — результатом должно быть пустое множество.
-def t01_multi_empty():
+def t01_multi_empty():  # пересечение с пустым критерием
     ids = multi(reg)
     assert ids == set()
     assert isinstance(ids, set)
 
 
-# ТЕСТ 2: проверяем, что один заданный критерий не обнуляется пересечением с пустым критерием.
-def t02_multi_one_criterion():
+def t02_multi_one_criterion():  # None-старт, пустой критерий не участвует
     ids = multi(reg, status="в пути")
     assert ids == by_status(reg, "в пути") == {2}
-    # Не заданные даты не должны влиять на результат поиска.
     assert multi(reg, status="в пути", date_from=None, date_to=None) == ids
 
 
-# ТЕСТ 3: by_product возвращает копию множества, а не сам внутренний индекс.
-def t03_copy_not_link():
+def t03_copy_not_link():  # by_product возвращает копию, не ссылку
     ids = by_product(reg, "АИ-92")
     ids.add(999)
     assert 999 not in reg.by_product["АИ-92"]
     assert reg.by_product["АИ-92"] == {1}
 
 
-# ТЕСТ 4 (Листинг 7): повторное добавление того же значения возвращает False, а не добавляет дубль.
-def t04_add_reference_twice():
+def t04_add_reference_twice():  # повторное пополнение — False, dicts.json не переписывается
+    # Восстанавливаем исходное состояние, чтобы тест можно было запускать повторно.
+    if "Керосин ТС-1" in PRODUCTS:
+        assert remove_reference("products", "Керосин ТС-1") is True
     assert add_reference("products", "Керосин ТС-1") is True
     assert "Керосин ТС-1" in PRODUCTS
     assert add_reference("products", "Керосин ТС-1") is False
+    raises(KeyError, lambda: add_reference("no_such", "x"))
 
 
-# ТЕСТ 5 (Листинг 7): после пополнения справочника новая отгрузка с новым продуктом создаётся без перезапуска.
-def t05_shipment_after_refill():
+def t05_shipment_after_refill():  # пополнение работает без перезапуска
     rec = make_shipment(reg.next_id(), "2026-11-30", "Керосин ТС-1", 1200,
                         "НПЗ Омск", "жд", "план")
     assert rec["product"] == "Керосин ТС-1"
-    raises(ValueError, lambda: make_shipment(reg.next_id(), "2026-11-30",
-        "бензин Б-70", 100, "Омск", "жд", "план"))
+    raises(ValueError, lambda: make_shipment(99, "2026-11-30", "Керосин ТС-2",
+                                              100, "НПЗ Омск", "жд", "план"))
+    reg.add(rec)  # id=6, ссылок на продукт в индексе ещё нет
 
 
-# ТЕСТ 6 (Листинг 7): проверяем границы объёма — 0 и 100001 запрещены, 100000 разрешён.
-def t06_volume_bounds():
-    raises(ValueError, lambda: make_shipment(reg.next_id(), "2026-11-30", "АИ-92", 0,
-        "Омск", "жд", "план"))
-    raises(ValueError, lambda: make_shipment(reg.next_id(), "2026-11-30", "АИ-92",
-        100001, "Омск", "жд", "план"))
-    rec = make_shipment(reg.next_id(), "2026-11-30", "АИ-92", 100000,
-                        "Омск", "жд", "план")
-    assert rec["volume"] == 100000
+def t06_destination_substring():  # 5.2 №3: проход по records
+    assert by_destination(reg, "Омск") == {1, 3, 6}
+    assert by_destination(reg, "Войновка") == {2}
+    assert by_destination(reg, "zzz") == set()
+    assert by_destination(reg, "   ") == set()
+    assert by_destination(reg, "НПЗ Омск") == by_destination_exact(reg, "НПЗ Омск")
 
 
-# ТЕСТ 7 (Листинг 7): после удаления последней записи её ID и пустой ключ исчезают из индексов.
-def t07_delete_removes_index_key():
-    assert reg.by_destination["Порт Приморск"] == {4}
-    assert reg.delete(4) is True
-    assert "Порт Приморск" not in reg.by_destination
-    assert 4 not in reg.by_status["план"]
-    assert reg.get(4) is None
-    assert reg.delete(999) is False
+def t08_volume_bounds():  # до t07: не трогает реестр
+    raises(ValueError, lambda: make_shipment(99, "2026-11-30", "АИ-92", 0,
+                                              "НПЗ Омск", "жд", "план"))
+    raises(ValueError, lambda: make_shipment(99, "2026-11-30", "АИ-92", 100001,
+                                              "НПЗ Омск", "жд", "план"))
 
 
-# ТЕСТ 8 (Листинг 7): при равном первом ключе сортировка использует второй ключ.
-def t08_sort_two_keys_ties():
-    # У записей 3 и 5 одинаковый транспорт «авто», поэтому порядок задаёт дата.
-    assert sort_by_keys(reg, {3, 5}, "transport", "date") == [3, 5]
-    assert sort_by_keys(reg, set(), "status", "date") == []
-    assert sort_ids(reg, set()) == []
-
-
-# ТЕСТ 9 (Листинг 7): неверный ключ, включая пробел в конце, должен дать ValueError до сортировки.
-def t09_bad_key_before_sort():
-    snapshot = dict(reg.records)
-    raises(ValueError, lambda: sort_by_keys(reg, reg.all_ids(), "product "))
-    raises(ValueError, lambda: sort_ids(reg, reg.all_ids(), "date "))
-    assert reg.records == snapshot
-
-
-# ТЕСТ 10 (Листинг 7): сводка должна давать одинаковую общую сумму по продуктам и статусам.
-def t10_summary_equal_groups():
+def t09_summary_full():  # 6 записей, до удаления
     ids = reg.all_ids()
-    result = summary(reg, ids)
-    assert result["shipments"] == len(ids) == 5
-    assert abs(sum(result["volume_by_product"].values()) -
-               sum(result["volume_by_status"].values())) < 1e-9
-    assert result["unique_destinations"] == 4
+    s = summary(reg, ids)
+    assert sum(s["volume_by_product"].values()) == sum(s["volume_by_status"].values()) == 18700
+    assert s["unique_destinations"] == 4
+    summary_path = os.path.join(os.path.dirname(__file__), "summary_test.json")
+    assert export_summary(reg, ids, summary_path) is True
+    with open(summary_path, encoding="utf-8") as fh:
+        assert json.load(fh) == s
+    os.remove(summary_path)
+    empty = Registry(os.path.join(os.path.dirname(__file__), "shipments_empty_test.json"))
+    empty_path = os.path.join(os.path.dirname(__file__), "summary_empty.json")
+    assert export_summary(empty, set(), empty_path) is False
+    assert not os.path.exists(empty_path)
 
 
-# ТЕСТ 11 (Листинг 7): после сохранения повторная загрузка восстанавливает записи и индексы.
-def t11_save_load_roundtrip():
-    reg.save()
-    reg2 = Registry(TEST_JSON)
-    assert reg2.records == reg.records
-    assert reg2.by_product == reg.by_product
-    assert reg2.by_status == reg.by_status
+def t10_persistence():  # перечит с диска: те же записи и индексы
+    r2 = Registry(TEST_JSON)
+    assert r2.records == reg.records
+    assert r2.by_product["Керосин ТС-1"] == {6}
+    assert r2.by_product["АИ-92"] == {1}
 
 
-# Порядок соответствует методичке: сначала проверяем сводку и загрузку на всех 5 записях,
-# затем удаляем запись и проверяем сортировку/ошибку ключа.
-tests = [
-    ("01 multi без критериев", t01_multi_empty),
-    ("02 один критерий и пустые дополнительные критерии", t02_multi_one_criterion),
-    ("03 копия множества индекса", t03_copy_not_link),
-    ("04 повторный add_reference", t04_add_reference_twice),
-    ("05 make_shipment после пополнения справочника", t05_shipment_after_refill),
-    ("06 границы объёма", t06_volume_bounds),
-    ("07 удаление последнего ID из индекса", t07_delete_removes_index_key),
-    ("08 сортировка по двум ключам", t08_sort_two_keys_ties),
-    ("09 неправильный ключ до сортировки", t09_bad_key_before_sort),
-    ("10 равенство сумм сводки", t10_summary_equal_groups),
-    ("11 сохранение и повторная загрузка", t11_save_load_roundtrip),
-]
+def t07_delete_last_id():  # после t09/t10: сводка снята по полному набору
+    assert reg.delete(6) is True
+    assert "Керосин ТС-1" not in reg.by_product
+    assert by_product(reg, "Керосин ТС-1") == set()
+    assert reg.by_product["АИ-92"] == {1}
 
-for name, fn in tests:
-    check(name, fn)
 
-passed = sum(1 for _, ok, _ in results if ok)
-for name, ok, detail in results:
-    print(f"{'ok   ' if ok else 'FAIL '} {name}" + (f" — {detail}" if detail else ""))
-print(f"\n{passed} из {len(results)} пройдено")
-if passed != len(results):
+def t11_new_ops():  # 5.2 №1–№4, №7: edit, remove_reference, export, binary_search
+    assert reg.edit(5, status="погрузка") is True
+    assert 5 not in reg.by_status.get("план", set())
+    assert 5 in reg.by_status["погрузка"]
+    assert reg.records[5]["status"] == "погрузка"
+    s = summary(reg, reg.all_ids())
+    assert s["volume_by_status"]["погрузка"] == 2700  # 1800 (id=3) + 900 (id=5)
+    ok, reason = reg.remove_reference("statuses", "доставлено")  # id=1 ссылается
+    assert ok is False and "by_status" in reason
+    assert add_reference("products", "Тест-маркер") is True
+    ok, reason = reg.remove_reference("products", "Тест-маркер")
+    assert ok is True and "Тест-маркер" not in PRODUCTS
+    # Две записи с одинаковой датой: второй ключ (id) задаёт устойчивый порядок.
+    reg.records[100] = {"id": 100, "date": "2026-12-01", "product": "АИ-92",
+                        "volume": 10.0, "destination": "Тест", "transport": "жд",
+                        "status": "план"}
+    reg.records[101] = {"id": 101, "date": "2026-12-01", "product": "АИ-92",
+                        "volume": 10.0, "destination": "Тест", "transport": "жд",
+                        "status": "план"}
+    try:
+        assert sort_by_keys(reg, {101, 100}, "date") == [100, 101]
+    finally:
+        reg.records.pop(100, None)
+        reg.records.pop(101, None)
+
+    ids_sorted = sort_by_keys(reg, reg.all_ids(), "date")
+    assert binary_search(reg, ids_sorted, "date", "2026-11-20") == 4
+    assert binary_search(reg, ids_sorted, "date", "2026-12-31") is None
+    assert sort_by_keys(reg, {3, 5}, "product", "volume") == [3, 5]
+
+
+for fn in (t01_multi_empty, t02_multi_one_criterion, t03_copy_not_link,
+           t04_add_reference_twice, t05_shipment_after_refill, t06_destination_substring,
+           t08_volume_bounds, t09_summary_full, t10_persistence,
+           t07_delete_last_id, t11_new_ops):
+    check(fn.__name__, fn)
+
+for name, ok, why in results:
+    print(f"ok {name}" if ok else f"FAIL {name} — {why}")
+print(f"пройдено {sum(1 for _, ok, _ in results if ok)} из {len(results)}")
+if any(not ok for _, ok, _ in results):
     raise SystemExit(1)

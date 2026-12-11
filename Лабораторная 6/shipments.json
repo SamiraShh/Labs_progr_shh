@@ -43,5 +43,14 @@
     "destination": "ГНС Челябинск",
     "transport": "авто",
     "status": "план"
+  },
+  "6": {
+    "id": 6,
+    "date": "2026-12-11",
+    "product": "Керосин ТС-1",
+    "volume": 1200.0,
+    "destination": "НПЗ Омск",
+    "transport": "жд",
+    "status": "план"
   }
 }
