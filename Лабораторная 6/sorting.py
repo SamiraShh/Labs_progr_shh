@@ -19,8 +19,7 @@ def sort_by_keys(reg, ids, *keys, reverse=False):
     keys = list(keys)
     if "id" not in keys:
         keys.append("id")
-    return sorted(ids, key=lambda sid: tuple(reg.records[sid][k] for k in keys),
-                  reverse=reverse)
+    return sorted(ids, key=lambda sid: tuple(reg.records[sid][k] for k in keys), reverse=reverse)
 
 
 def binary_search(reg, sorted_ids, key, target):

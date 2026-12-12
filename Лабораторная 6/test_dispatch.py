@@ -37,7 +37,7 @@ _demo = [
 for date, product, volume, dest, transport, status in _demo:
     reg.add(make_shipment(reg.next_id(), date, product, volume, dest, transport, status))
 
-results = []
+results = []  # имя, пройден, причина провала
 
 
 # Ожидалось, что fn() бросит exc. Если нет или не тот тип — AssertionError.
@@ -60,8 +60,10 @@ def check(name, fn):
     except Exception as exc:
         results.append((name, False, f"{type(exc).__name__}: {exc}"))
 
+# --- тесты ---------------------------------------------------------------
 
 def t01_multi_empty():  # пересечение с пустым критерием
+    # ни одного критерия: список множеств пуст -> set(), а не None
     ids = multi(reg)
     assert ids == set()
     assert isinstance(ids, set)
@@ -94,8 +96,7 @@ def t05_shipment_after_refill():  # пополнение работает без
     rec = make_shipment(reg.next_id(), "2026-11-30", "Керосин ТС-1", 1200,
                         "НПЗ Омск", "жд", "план")
     assert rec["product"] == "Керосин ТС-1"
-    raises(ValueError, lambda: make_shipment(99, "2026-11-30", "Керосин ТС-2",
-                                              100, "НПЗ Омск", "жд", "план"))
+    raises(ValueError, lambda: make_shipment(99, "2026-11-30", "Керосин ТС-2", 100, "НПЗ Омск", "жд", "план"))
     reg.add(rec)  # id=6, ссылок на продукт в индексе ещё нет
 
 
