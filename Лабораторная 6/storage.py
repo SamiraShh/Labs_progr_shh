@@ -6,7 +6,7 @@ from models import DICTS, remove_reference
 
 
 class Registry:
-    def __init__(self, path="shipments.json"):
+    def __init__(self, path="shipments.json"):   # создает реестр и запускает загрузку данных
         self.path = path
         self.records = {}  # id -> запись (dict)
         self.by_product = {}  # значение -> set[int]
@@ -15,7 +15,7 @@ class Registry:
         self.load()
 
     # --- индексы ---------------------------------------------------------
-    def _index_add(self, rec):
+    def _index_add(self, rec):   # добавляет id новой записи в нужные индексы
         for index, field in ((self.by_product, "product"),
                              (self.by_destination, "destination"),
                              (self.by_status, "status")):
@@ -31,7 +31,7 @@ class Registry:
                 if not ids:
                     del index[rec[field]]
 
-    def _rebuild_indexes(self):
+    def _rebuild_indexes(self):    # пересоздает индексы на основе records
         self.by_product.clear()
         self.by_destination.clear()
         self.by_status.clear()
@@ -39,7 +39,7 @@ class Registry:
             self._index_add(rec)
 
     # --- персистентность -------------------------------------------------
-    def load(self):
+    def load(self):   # загружает записи из джсон
         if not os.path.exists(self.path):
             return
         with open(self.path, encoding="utf-8") as fh:
@@ -55,7 +55,7 @@ class Registry:
     def next_id(self):
         return max(self.records, default=0) + 1
 
-    def add(self, rec):
+    def add(self, rec):   # добавляет новую запись
         self.records[rec["id"]] = rec
         self._index_add(rec)
         self.save()
@@ -67,10 +67,10 @@ class Registry:
             self.save()
         return rec is not None
 
-    def get(self, shipment_id):
+    def get(self, shipment_id):    # получает запись по id
         return self.records.get(shipment_id)
 
-    def all_ids(self):
+    def all_ids(self):    # возвращает множество всех id
         return set(self.records)
 
     def remove_reference(self, name, value):
@@ -101,7 +101,7 @@ class Registry:
         ok = remove_reference(name, value)  # models: диск, не индексы
         return ok, "" if ok else "значения нет в справочнике"
 
-    def edit(self, shipment_id, **fields):
+    def edit(self, shipment_id, **fields):   # редактирует существующую запись
         # Меню 9. Смена индексированного поля:
         # _index_remove по старым значениям -> обновить поля -> _index_add по новым -> save.
         rec = self.records.get(shipment_id)

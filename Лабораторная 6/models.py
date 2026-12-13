@@ -4,12 +4,12 @@
 а не в коде: пополнение через add_reference() пишет на диск и сразу меняет
 проверку в make_shipment, перезапуск не нужен.
 """
-
+# задача файла - определить, как выглядит отгрузка, какие значения разрешены и как работать со справочниками.
 import json
 import os
 
-FIELDS = ("id", "date", "product", "volume", "destination", "transport", "status")
-DICT_PATH = os.path.join(os.path.dirname(__file__), "dicts.json")
+FIELDS = ("id", "date", "product", "volume", "destination", "transport", "status")    # кортеж с полями отгрузки
+DICT_PATH = os.path.join(os.path.dirname(__file__), "dicts.json")   # путь к файлу, в котором справочники хранятся
 _DEFAULTS = {
     "products": ["АИ-92", "АИ-95", "АИ-100", "ДТ", "мазут М-100", "бензин-растворитель", "СУГ"],
     "statuses": ["план", "погрузка", "в пути", "доставлено", "отменено"],
@@ -73,7 +73,7 @@ def remove_reference(name, value):
 
 
 def make_shipment(shipment_id, date, product, volume, destination, transport, status):
-    """Создаёт запись-dict и проверяет значения по пополняемым справочникам."""
+    """Создаёт запись-dict и проверяет значения по пополняемым справочникам."""   # создание новой отгрузки
     if product not in PRODUCTS:
         raise ValueError(f"нефтепродукт не из справочника: {product!r}")
     if status not in STATUSES:

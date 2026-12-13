@@ -1,5 +1,5 @@
 """Проверки сортировки и бинарного поиска."""
-
+# Проверяет сортировку, обратный порядок, тай-брейк по ID и бинарный поиск.
 import pytest
 from sorting import sort_ids, sort_by_keys, binary_search
 

@@ -2,7 +2,7 @@
 
 KEYS = {"id", "date", "product", "volume", "destination", "transport", "status"}
 
-
+# сортирует id по одному полю
 def sort_ids(reg, ids, key="date", reverse=False):
     if key not in KEYS:
         raise ValueError(f"неизвестный ключ сортировки: {key!r}")

@@ -4,7 +4,7 @@ from collections import defaultdict
 import json
 import os
 
-
+# формирование красивой таблицы из записей
 def table(reg, ids, widths=(6, 12, 22, 10, 26, 9, 12)):
     head = ["ID", "Дата", "Продукт", "т", "Пункт назначения", "Трансп.", "Статус"]
     lines = [" | ".join(h.ljust(w) for h, w in zip(head, widths))]
@@ -14,7 +14,7 @@ def table(reg, ids, widths=(6, 12, 22, 10, 26, 9, 12)):
         lines.append(" | ".join(v.ljust(w)[:w] for v, w in zip(row, widths)))
     return "\n".join(lines)
 
-
+# формирование статистики
 def summary(reg, ids):
     by_product = defaultdict(float)
     by_status = defaultdict(float)
@@ -31,7 +31,7 @@ def summary(reg, ids):
         "shipments": len(ids),
     }
 
-
+# сохранение полученной статистики в джсон
 def export_summary(reg, ids, path=None):
     # Меню 0 (5.2 №4). Пустой реестр -> False ДО открытия файла:
     # пустой файл-огрызок не создаётся.

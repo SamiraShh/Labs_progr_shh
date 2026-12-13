@@ -1,5 +1,5 @@
 """Проверки одиночного и составного поиска."""
-
+# Проверяет поиск по продукту, статусу, пункту назначения, датам, объёму и нескольким критериям.
 from search import (
     by_destination, by_destination_exact, by_product, by_status,
     by_date_range, by_volume_range, multi,
