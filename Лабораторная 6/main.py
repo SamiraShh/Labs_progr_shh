@@ -197,7 +197,7 @@ def main():
     args = ap.parse_args()
 
     reg = Registry(args.file)
-    if args.demo and not reg.records:
+    if args.demo and not reg.records:   # идемпотентность. при повторном запуске not reg. станет ложным и seed не добавит то же самое
         seed(reg)
 
     menu = {

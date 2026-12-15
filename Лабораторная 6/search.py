@@ -1,6 +1,7 @@
 """Поиск: один критерий — словарь-индекс, несколько — пересечение множеств."""
 
 # пересечние результатов
+# оставляет только id, которые подходят под все условия
 def _intersect(sets):
     result = None
     for s in sets:
@@ -49,6 +50,7 @@ def by_volume_range(reg, lo, hi):
     return ids
 
 # каждый критерий возвращает множество id, а затем эти множества пересекаются
+# собирает результаты критериев
 def multi(reg, *, product=None, destination=None, status=None, date_from=None, date_to=None, volume_lo=None, volume_hi=None):
     """Составной поиск: каждый критерий даёт множество, итог — их пересечение."""
     sets = []

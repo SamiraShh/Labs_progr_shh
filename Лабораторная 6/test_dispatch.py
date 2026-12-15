@@ -131,7 +131,7 @@ def t09_summary_full():  # 6 записей, до удаления
     assert not os.path.exists(empty_path)
 
 
-def t10_persistence():  # перечит с диска: те же записи и индексы
+def t10_persistence():  # перечит с диска: те же записи и индексы после загрузки восстановились правильно
     r2 = Registry(TEST_JSON)
     assert r2.records == reg.records
     assert r2.by_product["Керосин ТС-1"] == {6}

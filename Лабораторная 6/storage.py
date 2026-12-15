@@ -70,7 +70,7 @@ class Registry:
     def get(self, shipment_id):    # получает запись по id
         return self.records.get(shipment_id)
 
-    def all_ids(self):    # возвращает множество всех id
+    def all_ids(self):    # возвращает множество всех id (ключей), словарь self records останется нетронутым
         return set(self.records)
 
     def remove_reference(self, name, value):
